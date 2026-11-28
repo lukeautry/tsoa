@@ -1,6 +1,9 @@
 import { expect } from 'chai';
 import 'mocha';
-import { validateSpecConfig, ExtendedSpecConfig } from '@tsoa/cli/cli';
+import { mkdtempSync, readFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { generateSpecAndRoutes, validateSpecConfig, ExtendedSpecConfig } from '@tsoa/cli/cli';
 import { Config } from '@tsoa/runtime';
 import { getDefaultOptions } from '../../fixtures/defaultOptions';
 
@@ -101,6 +104,27 @@ describe('Configuration', () => {
         expect(configResult.operationIdTemplate).to.equal('{{titleCase method.name}}');
         done();
       });
+    });
+  });
+
+  describe('generateSpecAndRoutes', () => {
+    it('should apply the basePath argument to the routes as well as the spec', async function () {
+      this.timeout(30000);
+      const outputDirectory = mkdtempSync(join(tmpdir(), 'tsoa-spec-and-routes-'));
+      try {
+        const config: Config = getDefaultOptions(outputDirectory);
+        config.controllerPathGlobs = ['./fixtures/controllers/rootController.ts'];
+        config.routes.routesDir = outputDirectory;
+
+        await generateSpecAndRoutes({ configuration: config, basePath: '/api/test' });
+
+        const spec = JSON.parse(readFileSync(join(outputDirectory, 'swagger.json'), 'utf8')) as { servers: Array<{ url: string }> };
+        expect(spec.servers[0].url).to.match(/\/api\/test$/);
+        const routes = readFileSync(join(outputDirectory, 'routes.ts'), 'utf8');
+        expect(routes).to.contain("app.get('/api/test/rootControllerMethodWithPath',");
+      } finally {
+        rmSync(outputDirectory, { recursive: true, force: true });
+      }
     });
   });
 });
