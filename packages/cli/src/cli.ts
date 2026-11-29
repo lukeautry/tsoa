@@ -401,6 +401,7 @@ export async function generateSpecAndRoutes(args: SwaggerArgs, metadata?: Tsoa.M
     const config = await resolveConfig(args.configuration);
     if (args.basePath) {
       config.spec.basePath = args.basePath;
+      config.routes.basePath = args.basePath;
     }
     if (args.host) {
       config.spec.host = args.host;
