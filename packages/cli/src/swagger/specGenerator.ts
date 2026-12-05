@@ -25,6 +25,63 @@ export abstract class SpecGenerator {
     return this.getSwaggerType(type);
   }
 
+  /**
+   * The reference types to describe in the spec: all of them except the ones only `@Hidden` methods use.
+   * The metadata keeps those, because hidden routes are still generated and validated.
+   */
+  protected getDocumentedReferenceTypes(): Tsoa.ReferenceType[] {
+    const methods = this.metadata.controllers.flatMap(controller => controller.methods);
+    const typesOf = (method: Tsoa.Method): Tsoa.Type[] => [
+      method.type,
+      ...method.parameters.map(parameter => parameter.type),
+      ...method.responses.flatMap(response => [response.schema, response.headers]).filter((type): type is Tsoa.Type => type !== undefined),
+    ];
+    const referenceTypes = Object.values(this.metadata.referenceTypeMap);
+    const usedByHiddenMethods = this.collectReferenceTypeNames(methods.filter(method => method.isHidden).flatMap(typesOf));
+    const documented = this.collectReferenceTypeNames([
+      ...methods.filter(method => !method.isHidden).flatMap(typesOf),
+      // types no hidden method uses stay in the spec, as do the types they reference
+      ...referenceTypes.filter(referenceType => !usedByHiddenMethods.has(referenceType.refName)),
+    ]);
+
+    return referenceTypes.filter(referenceType => documented.has(referenceType.refName));
+  }
+
+  /** The names of the reference types that `types` use, directly or through other types. */
+  private collectReferenceTypeNames(types: Tsoa.Type[]): Set<string> {
+    const names = new Set<string>();
+    const pending = [...types];
+    for (let type = pending.pop(); type !== undefined; type = pending.pop()) {
+      if (type.dataType === 'refObject' || type.dataType === 'refEnum' || type.dataType === 'refAlias') {
+        if (names.has(type.refName)) {
+          continue;
+        }
+        names.add(type.refName);
+        type = this.metadata.referenceTypeMap[type.refName] ?? type;
+      }
+
+      if (type.dataType === 'refObject' || type.dataType === 'nestedObjectLiteral') {
+        pending.push(...type.properties.map(property => property.type));
+        if (type.additionalProperties) {
+          pending.push(type.additionalProperties);
+        }
+      } else if (type.dataType === 'refAlias') {
+        pending.push(type.type);
+      } else if (type.dataType === 'array') {
+        pending.push(type.elementType);
+      } else if (type.dataType === 'union' || type.dataType === 'intersection') {
+        pending.push(...type.types);
+      } else if (type.dataType === 'tuple') {
+        pending.push(...type.types);
+        if (type.restType) {
+          pending.push(type.restType);
+        }
+      }
+    }
+
+    return names;
+  }
+
   protected buildOperationIdTemplate(inlineTemplate: string) {
     handlebars.registerHelper('titleCase', (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value));
     handlebars.registerHelper('replace', (subject: string, searchValue: string, withValue = '') => (subject ? subject.replace(searchValue, withValue) : subject));

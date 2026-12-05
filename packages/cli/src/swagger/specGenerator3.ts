@@ -153,9 +153,7 @@ export class SpecGenerator3 extends SpecGenerator {
 
   protected buildSchema() {
     const schema: { [name: string]: Swagger.Schema3 } = {};
-    Object.keys(this.metadata.referenceTypeMap).map(typeName => {
-      const referenceType = this.metadata.referenceTypeMap[typeName];
-
+    this.getDocumentedReferenceTypes().forEach(referenceType => {
       if (referenceType.dataType === 'refObject') {
         const required = referenceType.properties.filter(p => this.isRequiredInSchema(p)).map(p => p.name);
         schema[referenceType.refName] = {

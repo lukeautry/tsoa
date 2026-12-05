@@ -345,6 +345,33 @@ describe('Schema details generation', () => {
 
         expect(specHiddenController.paths).to.be.empty;
       });
+
+      it('should not contain models of a hidden controller', () => {
+        const metadataHiddenController = new MetadataGenerator('./fixtures/controllers/hiddenController.ts').Generate();
+        const specHiddenController = new SpecGenerator2(metadataHiddenController, getDefaultExtendedOptions()).GetSpec();
+
+        expect(specHiddenController.definitions).to.deep.equal({});
+      });
+
+      it('should only contain the models that visible methods use', function () {
+        this.timeout(10_000);
+        const metadata = new MetadataGenerator('./fixtures/controllers/hiddenMethodModelsController.ts').Generate();
+        const spec = new SpecGenerator2(metadata, getDefaultExtendedOptions()).GetSpec();
+
+        expect(spec.definitions).to.have.all.keys(
+          'SharedResponse',
+          'SharedNested',
+          'VisibleRequest',
+          'Page_VisibleItem_',
+          'VisibleItem',
+          'VisibleOther',
+          'VisibleValue',
+          'VisibleMap',
+          'VisibleMapValue',
+          'VisibleStatus',
+          'VisibleAlias',
+        );
+      });
     });
 
     describe('methods', () => {
