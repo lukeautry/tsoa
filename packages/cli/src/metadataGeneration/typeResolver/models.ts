@@ -38,14 +38,11 @@ function namedModel(resolver: TypeResolver, type: ts.Type, site: Site): { refNam
   if (reference.declarations.length === 0) {
     return undefined;
   }
-  // Expanding an alias's own body must not name that body after the alias again; a nested
-  // reference to the alias (`type Tree<T> = T | Tree<T>[]`) is a model reference like any other.
-  if (!written && site.aliasBody && (reference.declarations as ts.Node[]).includes(site.aliasBody)) {
-    return undefined;
-  }
-  // Nor may a body with no written form (`Exclude<T, U>`'s conditional) name a model that is being
-  // built, as the checker prints it: that model's body would be this model again.
-  if (!written && resolver.registry.isBuilding(reference.refName)) {
+  // Expanding an alias's own body must not name that body after the alias again, nor — for a body
+  // with no written form, like `Exclude<T, U>`'s conditional — after a model being built, as the
+  // checker prints it. A nested reference (`type Tree<T> = T | Tree<T>[]`) is a model reference
+  // like any other.
+  if (!written && site.aliasBody && ((reference.declarations as ts.Node[]).includes(site.aliasBody) || resolver.registry.isBuilding(reference.refName))) {
     return undefined;
   }
 
