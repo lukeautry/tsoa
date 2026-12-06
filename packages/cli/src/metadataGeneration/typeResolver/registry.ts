@@ -15,6 +15,11 @@ export class ReferenceRegistry {
 
   constructor(private readonly generator: MetadataGenerator) {}
 
+  /** Whether the model named `refName` is being built right now. */
+  public isBuilding(refName: string): boolean {
+    return this.shells.has(refName);
+  }
+
   /**
    * The model named `refName`, built once and cached, without adding it to the metadata (heritage
    * bases are read this way). While the model is being built, a shell is returned that is filled
