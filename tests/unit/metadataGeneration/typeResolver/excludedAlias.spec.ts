@@ -48,4 +48,13 @@ describe('Recursive references through mapped types and arrays', () => {
     expect(exclude.type.dataType).to.equal('refObject');
     expect((exclude.type as Tsoa.RefObjectType).refName).to.equal('Node1');
   });
+
+  it('should resolve Exclude of a recursive object-literal alias to that alias, not inline it', () => {
+    const metadata = new MetadataGenerator('./fixtures/controllers/recursiveMappedController.ts').Generate();
+
+    const exclude = metadata.referenceTypeMap['Exclude_Node2.undefined_'] as Tsoa.RefAliasType;
+    expect(exclude.dataType).to.equal('refAlias');
+    expect(exclude.type.dataType).to.equal('refAlias');
+    expect((exclude.type as Tsoa.RefAliasType).refName).to.equal('Node2');
+  });
 });

@@ -19,6 +19,8 @@ export interface Node1 {
   child?: Wrap<Node1>;
 }
 
+export type Node2 = { name: string; child?: Exclude<Node2, undefined> };
+
 @Route('RecursiveMapped')
 export class RecursiveMappedController extends Controller {
   @Get('tree')
@@ -33,6 +35,11 @@ export class RecursiveMappedController extends Controller {
 
   @Get('node1')
   public async getNode1(): Promise<Node1> {
+    return { name: 'a' };
+  }
+
+  @Get('node2')
+  public async getNode2(): Promise<Node2> {
     return { name: 'a' };
   }
 }
