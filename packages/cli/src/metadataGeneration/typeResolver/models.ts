@@ -39,16 +39,13 @@ function namedModel(resolver: TypeResolver, type: ts.Type, site: Site): { refNam
     return undefined;
   }
   // Expanding an alias's own body must not name that body after the alias again, nor — for a body
-  // with no written form, like `Exclude<T, U>`'s conditional — after an alias being built, as the
-  // checker prints it (an interface being built is a reference the body should resolve to; an
-  // alias of an object literal is named as a model like any other). A
-  // nested reference (`type Tree<T> = T | Tree<T>[]`) is a model reference like any other.
+  // with no written form, like `Exclude<T, U>`'s conditional — after an alias of a type reference
+  // still being built (`type A = Exclude<B, 'x'>`), which would make A its own body (#1141).
+  // A nested reference (`type Tree<T> = T | Tree<T>[]`) is a model reference like any other.
   if (!written && site.aliasBody) {
     const declarations = reference.declarations as ts.Node[];
-    if (
-      declarations.includes(site.aliasBody) ||
-      (declarations.every(declaration => ts.isTypeAliasDeclaration(declaration) && !ts.isTypeLiteralNode(declaration.type)) && resolver.registry.isBuilding(reference.refName))
-    ) {
+    const aliasOfReference = declarations.every(declaration => ts.isTypeAliasDeclaration(declaration) && ts.isTypeReferenceNode(declaration.type));
+    if (declarations.includes(site.aliasBody) || (aliasOfReference && resolver.registry.isBuilding(reference.refName))) {
       return undefined;
     }
   }
