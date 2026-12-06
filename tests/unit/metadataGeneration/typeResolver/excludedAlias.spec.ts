@@ -22,7 +22,9 @@ describe('An alias of a lib alias applied to another alias', () => {
       ],
     });
   });
+});
 
+describe('Recursive references through mapped types and arrays', () => {
   it('should keep recursive references through mapped types and arrays as refs', () => {
     const metadata = new MetadataGenerator('./fixtures/controllers/recursiveMappedController.ts').Generate();
 
@@ -36,5 +38,14 @@ describe('An alias of a lib alias applied to another alias', () => {
     const elements = (tree2.properties.find(property => property.name === 'children')!.type as Tsoa.ArrayType).elementType as Tsoa.RefAliasType;
     expect(elements.dataType).to.equal('refAlias');
     expect(elements.refName).to.equal('Partial_Tree2_');
+  });
+
+  it('should resolve Exclude of a recursive interface to that interface, not inline it', () => {
+    const metadata = new MetadataGenerator('./fixtures/controllers/recursiveMappedController.ts').Generate();
+
+    const exclude = metadata.referenceTypeMap['Exclude_Node1.undefined_'] as Tsoa.RefAliasType;
+    expect(exclude.dataType).to.equal('refAlias');
+    expect(exclude.type.dataType).to.equal('refObject');
+    expect((exclude.type as Tsoa.RefObjectType).refName).to.equal('Node1');
   });
 });
