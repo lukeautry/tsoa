@@ -48,6 +48,7 @@ export namespace Tsoa {
     default?: unknown;
     validators: Validators;
     deprecated: boolean;
+    isHidden?: boolean;
     exampleLabels?: Array<string | undefined>;
     title?: string;
     $ref?: Swagger.BaseSchema;

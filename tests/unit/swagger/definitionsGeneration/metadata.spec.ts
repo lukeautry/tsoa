@@ -865,18 +865,21 @@ describe('Metadata generation', () => {
       }
 
       const defaultSecret = method.parameters.find(p => p.name === 'defaultSecret');
-      expect(defaultSecret).to.be.undefined;
+      expect(defaultSecret).to.not.be.undefined;
+      expect(defaultSecret?.isHidden).to.be.true;
 
       const optionalSecret = method.parameters.find(p => p.name === 'optionalSecret');
-      expect(optionalSecret).to.be.undefined;
+      expect(optionalSecret).to.not.be.undefined;
+      expect(optionalSecret?.isHidden).to.be.true;
 
-      expect(method.parameters.length).to.equal(1);
+      expect(method.parameters.length).to.equal(3);
 
       const normalParam = method.parameters[0];
       expect(normalParam.in).to.equal('query');
       expect(normalParam.name).to.equal('normalParam');
       expect(normalParam.parameterName).to.equal('normalParam');
       expect(normalParam.required).to.be.true;
+      expect(normalParam.isHidden).to.be.undefined;
       expect(normalParam.type.dataType).to.equal('string');
     });
   });
