@@ -43,6 +43,11 @@ function namedModel(resolver: TypeResolver, type: ts.Type, site: Site): { refNam
   if (!written && site.aliasBody && (reference.declarations as ts.Node[]).includes(site.aliasBody)) {
     return undefined;
   }
+  // Nor may a body with no written form (`Exclude<T, U>`'s conditional) name a model that is being
+  // built, as the checker prints it: that model's body would be this model again.
+  if (!written && resolver.registry.isBuilding(reference.refName)) {
+    return undefined;
+  }
 
   const build = () => {
     const models = reference.declarations.map(declaration => {
