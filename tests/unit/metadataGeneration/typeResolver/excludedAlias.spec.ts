@@ -22,4 +22,19 @@ describe('An alias of a lib alias applied to another alias', () => {
       ],
     });
   });
+
+  it('should keep recursive references through mapped types and arrays as refs', () => {
+    const metadata = new MetadataGenerator('./fixtures/controllers/recursiveMappedController.ts').Generate();
+
+    const deepPartial = metadata.referenceTypeMap['DeepPartial_Tree_'] as Tsoa.RefAliasType;
+    const nested = deepPartial.type as Tsoa.NestedObjectLiteralType;
+    const children = nested.properties.find(property => property.name === 'children')!.type as Tsoa.RefAliasType;
+    expect(children.dataType).to.equal('refAlias');
+    expect(children.refName).to.equal('DeepPartial_Tree_');
+
+    const tree2 = metadata.referenceTypeMap['Tree2'] as Tsoa.RefObjectType;
+    const elements = (tree2.properties.find(property => property.name === 'children')!.type as Tsoa.ArrayType).elementType as Tsoa.RefAliasType;
+    expect(elements.dataType).to.equal('refAlias');
+    expect(elements.refName).to.equal('Partial_Tree2_');
+  });
 });
