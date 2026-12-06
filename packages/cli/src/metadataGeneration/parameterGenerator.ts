@@ -384,6 +384,7 @@ export class ParameterGenerator {
     const type = this.getValidatedType(parameter);
 
     const { examples: example, exampleLabels } = this.getParameterExample(parameter, parameterName);
+    const isHidden = this.getQueryParameterIsHidden(parameter);
 
     const commonProperties = {
       default: getInitializerValue(parameter.initializer, this.current.typeChecker, type),
@@ -396,13 +397,11 @@ export class ParameterGenerator {
       required: !parameter.questionToken && !parameter.initializer,
       validators: getParameterValidators(this.parameter, parameterName),
       deprecated: this.getParameterDeprecation(parameter),
+      ...(isHidden ? { isHidden: true } : {}),
     };
 
-    if (this.getQueryParameterIsHidden(parameter)) {
-      if (commonProperties.required) {
-        throw new GenerateMetadataError(`@QueryParam('${parameterName}') Can't support @Hidden because it is required (does not allow undefined and does not have a default value).`);
-      }
-      return [];
+    if (isHidden && commonProperties.required) {
+      throw new GenerateMetadataError(`@QueryParam('${parameterName}') Can't support @Hidden because it is required (does not allow undefined and does not have a default value).`);
     }
 
     if (type.dataType === 'array') {

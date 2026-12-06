@@ -77,6 +77,22 @@ describe('RouteGenerator', () => {
     });
   });
 
+  describe('hidden query parameters', () => {
+    const metadata = new MetadataGenerator('./fixtures/controllers/hiddenMethodController.ts').Generate();
+    const generator = new DefaultRouteGenerator(metadata, {
+      bodyCoercion: true,
+      entryFile: 'mockEntryFile',
+      routesDir: '.',
+      noImplicitAdditionalProperties: 'silently-remove-extras',
+    });
+    const context = generator['buildContext']();
+
+    it('keeps hidden parameters in generated route validation', () => {
+      const action = context.controllers.flatMap(controller => controller.actions).find(a => a.name === 'hiddenQueryMethod');
+      expect(action?.parameters).to.have.all.keys('normalParam', 'defaultSecret', 'optionalSecret');
+    });
+  });
+
   describe('union discriminators', () => {
     const metadata = new MetadataGenerator('./fixtures/controllers/complexTypeController.ts').Generate();
     const generator = new DefaultRouteGenerator(metadata, {
