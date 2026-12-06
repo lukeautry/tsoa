@@ -702,6 +702,61 @@ describe('Definition generation for OpenAPI 3.0.0', () => {
 
         expect(specHiddenController.paths).to.be.empty;
       });
+
+      it('should not contain models of a hidden controller', () => {
+        const metadataHiddenController = new MetadataGenerator('./fixtures/controllers/hiddenController.ts').Generate();
+        const specHiddenController = new SpecGenerator3(metadataHiddenController, JSON.parse(JSON.stringify(defaultOptions))).GetSpec();
+
+        expect(specHiddenController.components.schemas).to.deep.equal({});
+      });
+
+      describe('models of hidden methods', () => {
+        const hiddenOnly = [
+          'HiddenOnlyRequest',
+          'Page_HiddenOnlyItem_',
+          'HiddenOnlyItem',
+          'HiddenOnlyOther',
+          'HiddenOnlyValue',
+          'HiddenOnlyMap',
+          'HiddenOnlyMapValue',
+          'HiddenOnlyStatus',
+          'HiddenOnlyAlias',
+        ];
+        let metadata: Tsoa.Metadata;
+        let schemas: Swagger.Spec3['components']['schemas'];
+
+        before(function () {
+          this.timeout(10_000);
+          metadata = new MetadataGenerator('./fixtures/controllers/hiddenMethodModelsController.ts').Generate();
+          schemas = new SpecGenerator3(metadata, JSON.parse(JSON.stringify(defaultOptions))).GetSpec().components.schemas;
+        });
+
+        it('should not contain models that only hidden methods use', () => {
+          expect(schemas).to.not.have.any.keys(hiddenOnly);
+          // the routes of hidden methods still validate them
+          expect(metadata.referenceTypeMap).to.include.all.keys(hiddenOnly);
+        });
+
+        it('should contain models that hidden and visible methods share', () => {
+          expect(schemas).to.include.all.keys('SharedResponse', 'SharedNested');
+        });
+
+        it('should contain the models nested in the models of visible methods', () => {
+          expect(schemas).to.have.all.keys(
+            'SharedResponse',
+            'SharedNested',
+            'VisibleRequest',
+            'Page_VisibleItem_',
+            'VisibleItem',
+            'VisibleOther',
+            'VisibleValue',
+            'VisibleMap',
+            'VisibleMapValue',
+            'VisibleStatus',
+            'VisibleAlias',
+          );
+        });
+      });
     });
 
     describe('methods', () => {
