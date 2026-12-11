@@ -59,6 +59,19 @@ const models: TsoaRoute.Models = {
 };
 const templateService = new ExpressTemplateService(models, {{{ json minimalSwaggerConfig}}});
 
+// Express 4 does not catch a promise rejected by a middleware, so an async middleware that throws would skip the
+// error handler and leave the request hanging. Forward the rejection to next(), as Express 5 does.
+function forwardRejection(middleware: RequestHandler): RequestHandler {
+    // Express tells error handlers apart by their four parameters, so leave those as they are.
+    if (middleware.length >= 4) return middleware;
+    return function (request, response, next) {
+        const result: unknown = middleware(request, response, next);
+        if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+            (result as PromiseLike<unknown>).then(undefined, (error: unknown) => next(error || new Error('Rejected promise')));
+        }
+    };
+}
+
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 
 
@@ -108,8 +121,8 @@ export function RegisterRoutes(app: Router) {
                 {{/each}}
             ]),
             {{/if}}
-            ...(fetchMiddlewares<RequestHandler>({{../name}})),
-            ...(fetchMiddlewares<RequestHandler>({{../name}}.prototype.{{name}})),
+            ...(fetchMiddlewares<RequestHandler>({{../name}}).map(forwardRejection)),
+            ...(fetchMiddlewares<RequestHandler>({{../name}}.prototype.{{name}}).map(forwardRejection)),
 
             async function {{../name}}_{{name}}(request: ExRequest, response: ExResponse, next: any) {
 
