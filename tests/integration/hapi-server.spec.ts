@@ -1435,6 +1435,24 @@ describe('Hapi Server', () => {
       });
     });
 
+    describe('response toolkit', () => {
+      it('lets the authentication function take over the response without running the controller', async () => {
+        const anonymousPath = basePath + '/SecurityTest/ApiKeyOrOauthOrAnonymous';
+        const before = optionalOrSecurityState.calls;
+
+        await verifyGetRequest(
+          app,
+          anonymousPath + '?tsoa=takeover',
+          (_err, res) => {
+            expect(res.text).to.equal('taken over');
+          },
+          418,
+        );
+
+        expect(optionalOrSecurityState.calls).to.equal(before);
+      });
+    });
+
     describe('API key or tsoa auth', () => {
       it('returns 200 if the API key is correct', () => {
         const path = '/SecurityTest/OauthOrApiKey?access_token=abc123456&tsoa=invalid';
