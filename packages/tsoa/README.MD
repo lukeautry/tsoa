@@ -79,6 +79,10 @@ Uploads are kept in memory; there is no disk storage option.
 Raw binary request streams bypass Fastify's `bodyLimit`, as they do in Koa.
 `@Produces` does not set response headers at runtime, as in Koa and Hapi.
 
+### Hapi
+
+The authentication module exports `hapiAuthentication(request, securityName, scopes?, h?)` and returns a promise. `h` is the Hapi response toolkit, so you can answer the request yourself by resolving with `h.response(...).takeover()`.
+
 ## Examples
 
 Check out the [guides](https://tsoa-community.github.io/docs/getting-started)

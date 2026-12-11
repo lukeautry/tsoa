@@ -1,6 +1,6 @@
-import type { Request } from '@hapi/hapi';
+import type { Request, ResponseToolkit } from '@hapi/hapi';
 import { MissingCredentialsError } from '@tsoa/runtime';
-export function hapiAuthentication(request: any, name: string, scopes?: string[]): Promise<any> {
+export function hapiAuthentication(request: any, name: string, scopes?: string[], h?: ResponseToolkit): Promise<any> {
   if (name === 'api_key') {
     let token;
     if (request.query && request.query.access_token) {
@@ -38,6 +38,8 @@ export function hapiAuthentication(request: any, name: string, scopes?: string[]
       res.writeHead(403);
       res.end('some custom response');
       return Promise.reject(new MissingCredentialsError('other'));
+    } else if (request.query && request.query.tsoa === 'takeover') {
+      return Promise.resolve(h?.response('taken over').code(418).takeover());
     } else if (request.query && request.query.tsoa === 'named-error') {
       return Promise.reject(Object.assign(new Error('other'), { name: 'MissingCredentialsError' }));
     } else if (request.query && request.query.tsoa === 'null-rejection') {
