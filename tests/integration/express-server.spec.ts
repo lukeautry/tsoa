@@ -596,6 +596,30 @@ describe('Express Server', () => {
     );
   });
 
+  it('passes an error from an async middleware to the error handler', () => {
+    return verifyGetRequest(
+      app,
+      basePath + '/MiddlewareTestExpress/asyncError',
+      (err: any, _res: any) => {
+        const body = JSON.parse(err.text);
+        expect(body.message).to.equal('rejected by async middleware');
+      },
+      401,
+    );
+  });
+
+  it('passes a promise rejected without a reason in a middleware to the error handler', () => {
+    return verifyGetRequest(
+      app,
+      basePath + '/MiddlewareTestExpress/asyncRejectionWithoutReason',
+      (err: any, _res: any) => {
+        const body = JSON.parse(err.text);
+        expect(body.message).to.equal('Rejected promise');
+      },
+      500,
+    );
+  });
+
   it('can invoke middlewares in the order they are defined by controller class hierarchy', () => {
     expect(state()).to.be.empty;
     return verifyGetRequest(
