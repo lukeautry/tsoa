@@ -6,7 +6,8 @@
  * Its media type defaults to `application/octet-stream`; use `@Consumes` to override it.
  * The type must be written as `Readable`; `stream.Readable`, aliases and unions are not recognised.
  * On express and koa, a body that a body parser already read is rejected with a field error named after the parameter (e.g. `fieldErrors[name]`); this includes
- * an empty request whose content type matches an installed parser.
+ * an empty request whose content type matches an installed parser. fastify and hapi do not reject: fastify removes the content type
+ * parsers on binary routes and hapi reads the payload as a stream, so the controller receives the raw bytes whatever the content type.
  * express and koa apply no size limit. hapi applies `payload.maxBytes` only to a request that declares
  * `Content-Length`; a chunked upload is not counted.
  * An optional `Readable` body still receives a stream, empty when no bytes were sent.

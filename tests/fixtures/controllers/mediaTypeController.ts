@@ -65,6 +65,11 @@ export class MediaTypeTestController extends Controller {
     return { length: await countBytes(body), tag };
   }
 
+  @Post('Binary/Named')
+  async postBinaryNamed(@Body() stream: Readable): Promise<{ length: number }> {
+    return { length: await countBytes(stream) };
+  }
+
   @Post('Buffer')
   async postBuffer(@Body() body: Buffer): Promise<{ length: number }> {
     return { length: body.length };
