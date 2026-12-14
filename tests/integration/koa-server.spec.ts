@@ -94,6 +94,18 @@ describe('Koa Server', () => {
       );
     });
 
+    it('should name the field error after the parameter when a consumed body is rejected', () => {
+      return verifyRequest(
+        app,
+        (err, _res) => {
+          const body = JSON.parse(err.text);
+          expect(Object.keys(body.fields)).to.deep.eq(['stream']);
+        },
+        request => request.post(basePath + '/MediaTypeTest/Binary/Named').send({ name: 'foo' }),
+        400,
+      );
+    });
+
     it('should report a consumed body and an invalid query parameter together', () => {
       return verifyRequest(
         app,
