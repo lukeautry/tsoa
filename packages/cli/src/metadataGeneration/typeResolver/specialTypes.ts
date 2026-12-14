@@ -13,8 +13,10 @@ export function resolveSpecialType(type: ts.Type, site: Site): Tsoa.Type | undef
     case 'Date':
       return dateFormat(site.declaration);
     case 'Buffer':
-    case 'Readable':
       return { dataType: 'buffer' };
+    case 'Readable':
+      // A `Readable` declared outside the `stream` module, such as a user's own interface, is an ordinary model.
+      return isForeignReadable(type) ? undefined : { dataType: 'buffer' };
     case 'String':
       return { dataType: 'string' };
     default:
@@ -39,4 +41,27 @@ function promiseArity(type: ts.Type, site: Site): number {
     return site.node.typeArguments?.length ?? 0;
   }
   return (type as ts.TypeReference).typeArguments?.length ?? 0;
+}
+
+export function isStreamModuleName(node: ts.Node): boolean {
+  return ts.isStringLiteral(node) && (node.text === 'stream' || node.text === 'node:stream');
+}
+
+/** Whether the symbol is the `Readable` class declared in the Node.js `stream` module. */
+export function isStreamReadable(symbol: ts.Symbol): boolean {
+  return symbol.name === 'Readable' && !!symbol.declarations?.some(isDeclaredInStreamModule);
+}
+
+function isForeignReadable(type: ts.Type): boolean {
+  const symbol = type.getSymbol();
+  return !!symbol?.declarations?.length && !isStreamReadable(symbol);
+}
+
+function isDeclaredInStreamModule(declaration: ts.Declaration): boolean {
+  for (let node: ts.Node | undefined = declaration.parent; node; node = node.parent) {
+    if (ts.isModuleDeclaration(node) && isStreamModuleName(node.name)) {
+      return true;
+    }
+  }
+  return false;
 }
