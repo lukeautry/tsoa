@@ -5,6 +5,7 @@ import { getParameterValidators } from './../utils/validatorUtils';
 import { GenerateMetadataError } from './exceptions';
 import { getInitializerValue } from './initializer-value';
 import { MetadataGenerator } from './metadataGenerator';
+import { isStreamModuleName, isStreamReadable } from './typeResolver/specialTypes';
 import { Tsoa } from '@tsoa/runtime';
 import { getHeaderType } from '../utils/headerTypeHelpers';
 
@@ -539,7 +540,32 @@ export class ParameterGenerator {
 
   private isReadableType(parameter: ts.ParameterDeclaration): boolean {
     const typeNode = parameter.type;
-    return !!typeNode && ts.isTypeReferenceNode(typeNode) && ts.isIdentifier(typeNode.typeName) && typeNode.typeName.text === 'Readable';
+    if (!typeNode || !ts.isTypeReferenceNode(typeNode) || !ts.isIdentifier(typeNode.typeName)) {
+      return false;
+    }
+
+    const checker = this.current.typeChecker;
+    const symbol = checker.getSymbolAtLocation(typeNode.typeName);
+    if (!symbol) {
+      return typeNode.typeName.text === 'Readable';
+    }
+
+    // `Readable` is the class of the Node.js `stream` module, however it was imported. A user's own `Readable` is a model.
+    // An import from `stream` counts even when the Node.js types are not loaded, so the symbol need not resolve.
+    if (
+      symbol.declarations?.some(
+        declaration => ts.isImportSpecifier(declaration) && (declaration.propertyName ?? declaration.name).text === 'Readable' && isStreamModuleName(declaration.parent.parent.parent.moduleSpecifier),
+      )
+    ) {
+      return true;
+    }
+
+    // Otherwise follow the alias (re-exports). A symbol that does not resolve at all keeps the match by written name.
+    const resolved = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    if (!resolved.declarations?.length) {
+      return typeNode.typeName.text === 'Readable';
+    }
+    return isStreamReadable(resolved);
   }
 
   private getValidatedType(parameter: ts.ParameterDeclaration) {
