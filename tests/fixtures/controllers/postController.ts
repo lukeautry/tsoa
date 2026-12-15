@@ -133,4 +133,15 @@ export class PostTestController {
   public async postOptionalBody(@Body() body?: { foo: boolean }): Promise<{ received: boolean }> {
     return { received: body !== undefined };
   }
+
+  @Post('InheritedIntersection')
+  public async postInheritedIntersection(@Body() body: InheritsIntersection): Promise<InheritsIntersection> {
+    return body;
+  }
+}
+
+type IntersectionBase = { results?: string[] } & { active: boolean };
+
+interface InheritsIntersection extends IntersectionBase {
+  firstName: string;
 }

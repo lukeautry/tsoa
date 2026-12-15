@@ -87,7 +87,10 @@ export function modelProperties(resolver: TypeResolver, declaration: Owner, owne
       const baseType = writtenType(checker, heritageSite);
       if (baseType) {
         const base = resolveNamedModel(resolver, baseType, heritageSite);
-        return unseen(base ? propertiesOf(base) : []);
+        // An intersection has no property list of its own; the checker merges its members below.
+        if (!base || !isIntersection(base)) {
+          return unseen(base ? propertiesOf(base) : []);
+        }
       }
       // A base that mentions the owner's type parameters (`interface Both<T> extends Patch<T>`).
       // An alias of a written object type contributes its written members, read with the base's
@@ -109,6 +112,10 @@ export function modelProperties(resolver: TypeResolver, declaration: Owner, owne
     }),
   );
   return [...inherited, ...own];
+}
+
+function isIntersection(type: Tsoa.Type): boolean {
+  return type.dataType === 'refAlias' ? isIntersection(type.type) : type.dataType === 'intersection';
 }
 
 function propertiesOf(type: Tsoa.Type): Tsoa.Property[] {
