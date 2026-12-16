@@ -153,13 +153,19 @@ function mappedProperty(resolver: TypeResolver, symbol: ts.Symbol, site: Site): 
   const name = symbol.getName();
   const origin = originDeclaration(symbol);
   const propertyType = withoutMissing(checker, checker.getTypeOfSymbol(symbol));
-  const hintSite = mappedHint(resolver, origin, propertyType, site, { segment: name, declaration: origin });
+  const normalizedType =
+    origin && (ts.isPropertySignature(origin) || ts.isPropertyDeclaration(origin) || ts.isParameter(origin))
+      ? withoutOptionality(resolver, origin, propertyType, Boolean(symbol.flags & ts.SymbolFlags.Optional))
+      : propertyType;
+  // Recover scalar aliases without changing structural resolution of optional object types.
+  const hintType = normalizedType.flags & (ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike) ? normalizedType : propertyType;
+  const hintSite = mappedHint(resolver, origin, hintType, site, { segment: name, declaration: origin });
   const comments = symbol.getDocumentationComment(checker);
   return property(
     resolver,
     name,
     !(symbol.flags & ts.SymbolFlags.Optional),
-    resolver.resolve(propertyType, hintSite),
+    resolver.resolve(hintSite.node ? hintType : propertyType, hintSite),
     origin ? readAnnotations(origin, resolver.generator) : undefined,
     comments.length ? ts.displayPartsToString(comments) : undefined,
     origin && (origin as { initializer?: ts.Expression }).initializer,
@@ -272,13 +278,13 @@ function indexSignatureType(resolver: TypeResolver, index: ts.IndexSignatureDecl
 }
 
 /**
- * Removes the `undefined` the checker adds to an optional property's type. Under
+ * Removes the `undefined` the checker adds to a declared or mapped optional property's type. Under
  * exactOptionalPropertyTypes that is the checker's `missing` type; otherwise it is plain
  * `undefined`, added only when the declared type does not already include it.
  */
-function withoutOptionality(resolver: TypeResolver, member: Member, type: ts.Type): ts.Type {
+function withoutOptionality(resolver: TypeResolver, member: Member, type: ts.Type, optional = Boolean(member.questionToken)): ts.Type {
   const checker = resolver.generator.typeChecker;
-  if (!member.questionToken || !type.isUnion()) {
+  if (!optional || !type.isUnion()) {
     return type;
   }
   if (resolver.generator.compilerOptions.exactOptionalPropertyTypes) {
