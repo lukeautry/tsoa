@@ -314,6 +314,13 @@ describe('Express Server', () => {
     });
   });
 
+  it('returns NodeJS.ReadableStream responses', () => {
+    return verifyGetRequest(app, `${basePath}/GetTest/HandleReadableStreamType`, (_err, res) => {
+      expect(res.text).to.equal('testbuffer');
+      return;
+    });
+  });
+
   it('hands a stream error before any data to the error handler', () => {
     return verifyGetRequest(
       app,

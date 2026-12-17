@@ -257,7 +257,7 @@ export function entityOf(node: ts.TypeReferenceType): ts.EntityName {
   throw new GenerateMetadataError(`Can't resolve Reference type.`);
 }
 
-function entityText(entity: ts.EntityName): string {
+export function entityText(entity: ts.EntityName): string {
   return ts.isIdentifier(entity) ? entity.text : `${entityText(entity.left)}.${entity.right.text}`;
 }
 
