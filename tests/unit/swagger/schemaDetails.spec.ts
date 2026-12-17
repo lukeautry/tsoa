@@ -583,6 +583,13 @@ describe('Schema details generation', () => {
 
             expect(schema).to.deep.eq({ type: 'string', format: 'byte' });
           });
+
+          it('Should treat a NodeJS.ReadableStream response as a byte string', () => {
+            const getSpec = new SpecGenerator2(metadataGet, getDefaultExtendedOptions()).GetSpec();
+            const schema = getSpec.paths['/GetTest/HandleReadableStreamType']?.get?.responses?.[200]?.schema;
+
+            expect(schema).to.deep.eq({ type: 'string', format: 'byte' });
+          });
         });
 
         it('Falls back to the first @Example<>', () => {

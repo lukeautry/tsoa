@@ -269,6 +269,11 @@ export class GetTestController extends Controller {
     return readable;
   }
 
+  @Get('HandleReadableStreamType')
+  public async getReadableStream(): Promise<NodeJS.ReadableStream> {
+    return Readable.from([Buffer.from('testbuffer')]);
+  }
+
   @Get('HandleStreamFailure')
   public async getStreamFailure(): Promise<Readable> {
     return new Readable({

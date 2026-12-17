@@ -936,6 +936,13 @@ describe('Definition generation for OpenAPI 3.0.0', () => {
 
             expect(schema).to.deep.eq({ type: 'string', format: 'byte' });
           });
+
+          it('Should treat a NodeJS.ReadableStream response as a byte string', () => {
+            const getSpec = new SpecGenerator3(metadataGet, getDefaultExtendedOptions()).GetSpec();
+            const schema = getSpec.paths['/GetTest/HandleReadableStreamType']?.get?.responses?.[200]?.content?.['application/json']?.schema;
+
+            expect(schema).to.deep.eq({ type: 'string', format: 'byte' });
+          });
         });
 
         it('Supports multiple examples', () => {

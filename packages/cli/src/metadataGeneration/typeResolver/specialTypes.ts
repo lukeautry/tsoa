@@ -1,6 +1,7 @@
 import type { Tsoa } from '@tsoa/runtime';
 import * as ts from 'typescript';
 import { dateFormat } from './annotations';
+import { entityText } from './naming';
 import type { Site } from './site';
 
 /**
@@ -14,6 +15,7 @@ export function resolveSpecialType(type: ts.Type, site: Site): Tsoa.Type | undef
       return dateFormat(site.declaration);
     case 'Buffer':
     case 'Readable':
+    case 'NodeJS.ReadableStream':
       return { dataType: 'buffer' };
     case 'String':
       return { dataType: 'string' };
@@ -29,9 +31,30 @@ export function isPromise(type: ts.Type, site: Site): boolean {
 
 function specialName(type: ts.Type, site: Site): string | undefined {
   if (site.node) {
-    return ts.isTypeReferenceNode(site.node) && ts.isIdentifier(site.node.typeName) ? site.node.typeName.text : undefined;
+    if (!ts.isTypeReferenceNode(site.node)) {
+      return undefined;
+    }
+    if (ts.isIdentifier(site.node.typeName)) {
+      return site.node.typeName.text;
+    }
+    const name = entityText(site.node.typeName);
+    return name === 'NodeJS.ReadableStream' || name === 'globalThis.NodeJS.ReadableStream' ? 'NodeJS.ReadableStream' : undefined;
   }
-  return type.aliasSymbol ? undefined : type.getSymbol()?.getName();
+  if (type.aliasSymbol) {
+    return undefined;
+  }
+  const symbol = type.getSymbol();
+  if (!symbol) {
+    return undefined;
+  }
+  if (symbol.getName() === 'ReadableStream' && symbolParentName(symbol) === 'NodeJS') {
+    return 'NodeJS.ReadableStream';
+  }
+  return symbol.getName();
+}
+
+function symbolParentName(symbol: ts.Symbol): string | undefined {
+  return (symbol as ts.Symbol & { parent?: ts.Symbol }).parent?.getName();
 }
 
 function promiseArity(type: ts.Type, site: Site): number {
