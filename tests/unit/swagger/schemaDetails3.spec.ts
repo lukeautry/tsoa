@@ -4712,6 +4712,23 @@ describe('Definition generation for OpenAPI 3.0.0', () => {
     });
   });
 
+  describe('Extensions on models', () => {
+    const metadata = new MetadataGenerator('./fixtures/controllers/extensionModelsController.ts').Generate();
+    const spec = new SpecGenerator3(metadata, getDefaultExtendedOptions()).GetSpec();
+    const extensionsOf = (modelName: string) => Object.fromEntries(Object.entries(spec.components.schemas![modelName]).filter(([key]) => key.startsWith('x-')));
+
+    it('should put vendor extensions on classes, interfaces, type aliases and enums', () => {
+      expect(extensionsOf('ExtensionClass')).to.deep.equal({ 'x-key-1': 'value-1', 'x-key-2': { nested: ['value-2'] } });
+      expect(extensionsOf('ExtensionInterface')).to.deep.equal({ 'x-key-1': 'value-1', 'x-key-2': 2 });
+      expect(extensionsOf('ExtensionAlias')).to.deep.equal({ 'x-key-1': 'value-1' });
+      expect(extensionsOf('ExtensionEnum')).to.deep.equal({ 'x-key-1': 'value-1' });
+      expect(extensionsOf('ExtensionModels')).to.deep.equal({});
+      // Merged declarations combine their extensions, the first value of a key wins
+      expect(extensionsOf('ExtensionMerged')).to.deep.equal({ 'x-key-1': 'first', 'x-key-2': 'second' });
+      expect(extensionsOf('ExtensionMergedEnum')).to.deep.equal({ 'x-key-1': 'first', 'x-key-2': 'second' });
+    });
+  });
+
   describe('Extensions schema generation', () => {
     const metadata = new MetadataGenerator('./fixtures/controllers/methodController').Generate();
     const spec = new SpecGenerator3(metadata, getDefaultExtendedOptions()).GetSpec();

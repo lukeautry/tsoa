@@ -154,6 +154,9 @@ export class SpecGenerator2 extends SpecGenerator {
       if (referenceType.deprecated) {
         definitions[referenceType.refName]['x-deprecated'] = true;
       }
+      referenceType.extensions?.forEach(extension => {
+        definitions[referenceType.refName][extension.key] = extension.value;
+      });
     });
 
     return definitions;
