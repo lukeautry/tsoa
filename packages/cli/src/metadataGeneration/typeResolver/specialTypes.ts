@@ -53,7 +53,8 @@ export function isStreamReadable(symbol: ts.Symbol): boolean {
 }
 
 function isForeignReadable(type: ts.Type): boolean {
-  const symbol = type.getSymbol();
+  // A union or other anonymous type has no symbol of its own; a `type Readable = ...` alias is found by its alias symbol.
+  const symbol = type.aliasSymbol ?? type.getSymbol();
   return !!symbol?.declarations?.length && !isStreamReadable(symbol);
 }
 

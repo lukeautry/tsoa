@@ -69,4 +69,33 @@ describe('Readable request body detection', () => {
       expect(holder.properties.find(p => p.name === 'stream')?.type.dataType).to.equal('refObject');
     });
   });
+
+  describe('a user-declared type alias named Readable', () => {
+    const file = './fixtures/readableBody/localReadableAliasController.ts';
+    const metadata = new MetadataGenerator(file).Generate();
+    const methods = metadata.controllers.flatMap(controller => controller.methods);
+    const onOff = {
+      dataType: 'union',
+      types: [
+        { dataType: 'enum', enums: ['on'] },
+        { dataType: 'enum', enums: ['off'] },
+      ],
+    };
+
+    it('is the union alias in a body', () => {
+      expect(bodyTypeOf(file, 'create')).to.deep.include({ dataType: 'refAlias', refName: 'Readable', type: onOff });
+    });
+
+    it('is the union alias in a response', () => {
+      expect(methods.find(m => m.name === 'create')?.type).to.deep.include({ dataType: 'refAlias', refName: 'Readable', type: onOff });
+    });
+
+    it('is the union alias in a nested property', () => {
+      const holder = metadata.referenceTypeMap.Holder;
+      if (holder.dataType !== 'refObject') {
+        throw new Error('Holder is not an object');
+      }
+      expect(holder.properties.find(p => p.name === 'stream')?.type).to.deep.include({ dataType: 'refAlias', refName: 'Readable', type: onOff });
+    });
+  });
 });
