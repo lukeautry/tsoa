@@ -240,6 +240,9 @@ export class SpecGenerator3 extends SpecGenerator {
       if (referenceType.deprecated) {
         schema[referenceType.refName].deprecated = true;
       }
+      referenceType.extensions?.forEach(extension => {
+        schema[referenceType.refName][extension.key] = extension.value;
+      });
     });
 
     return schema;

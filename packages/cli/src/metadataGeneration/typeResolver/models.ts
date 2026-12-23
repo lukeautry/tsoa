@@ -3,7 +3,7 @@ import * as ts from 'typescript';
 import { isExistJSDocTag } from '../../utils/jsDocUtils';
 import { getPropertyValidators } from '../../utils/validatorUtils';
 import { GenerateMetadataError } from '../exceptions';
-import { nodeDefault, nodeDescription, nodeExample, nodeFormat, nodeTitle, readAnnotations } from './annotations';
+import { nodeDefault, nodeDescription, nodeExample, nodeExtensions, nodeFormat, nodeTitle, readAnnotations } from './annotations';
 import { modelProperties, ownIndexSignature, toJSONReturn, type Owner } from './members';
 import type { MetadataGenerator } from '../metadataGenerator';
 import type { TypeResolver } from './typeResolver';
@@ -74,6 +74,7 @@ function objectModel(resolver: TypeResolver, declaration: Owner, type: ts.Type, 
     deprecated: annotations.deprecated,
     ...(annotations.example !== undefined ? { example: annotations.example } : {}),
     ...(annotations.title ? { title: annotations.title } : {}),
+    ...(annotations.extensions.length ? { extensions: annotations.extensions } : {}),
   };
 
   const toJSON = toJSONReturn(resolver, type, declaration, site);
@@ -131,6 +132,7 @@ function aliasModel(resolver: TypeResolver, declaration: ts.TypeAliasDeclaration
   const checker = resolver.generator.typeChecker;
   const example = nodeExample(checker, declaration);
   const title = nodeTitle(declaration);
+  const extensions = nodeExtensions(resolver.generator, declaration);
   return {
     dataType: 'refAlias',
     default: nodeDefault(declaration),
@@ -142,6 +144,7 @@ function aliasModel(resolver: TypeResolver, declaration: ts.TypeAliasDeclaration
     deprecated: isExistJSDocTag(declaration, tag => tag.tagName.text === 'deprecated'),
     ...(example !== undefined ? { example } : {}),
     ...(title && { title }),
+    ...(extensions.length ? { extensions } : {}),
   };
 }
 
@@ -152,6 +155,7 @@ function enumModel(resolver: TypeResolver, declaration: ts.EnumDeclaration | ts.
     return { dataType: 'refEnum', refName, enums: [constantValue(checker, declaration)], enumVarnames: [declaration.name.getText()], deprecated };
   }
   const title = nodeTitle(declaration);
+  const extensions = nodeExtensions(resolver.generator, declaration);
   const members = declaration.members.filter(member => checker.getConstantValue(member) !== undefined);
   return {
     dataType: 'refEnum',
@@ -162,6 +166,7 @@ function enumModel(resolver: TypeResolver, declaration: ts.EnumDeclaration | ts.
     refName,
     deprecated,
     ...(title && { title }),
+    ...(extensions.length ? { extensions } : {}),
   };
 }
 
@@ -190,6 +195,11 @@ export function mergeModels(models: Tsoa.ReferenceType[]): Tsoa.ReferenceType {
   throw new GenerateMetadataError(`These resolved type merge rules are not defined: ${JSON.stringify(models)}`);
 }
 
+/** The extensions of both declarations; like a title or an example, a key set by both keeps the first value. */
+function mergeExtensions(first: Tsoa.Extension[] = [], second: Tsoa.Extension[] = []): Tsoa.Extension[] {
+  return [...first, ...second.filter(extension => first.every(({ key }) => key !== extension.key))];
+}
+
 export function mergeEnums(many: Tsoa.RefEnumType[]): Tsoa.RefEnumType {
   let merged = mergeEnum(many[0], many[1]);
   for (let i = 2; i < many.length; ++i) {
@@ -208,6 +218,7 @@ export function mergeEnum(first: Tsoa.RefEnumType, second: Tsoa.RefEnumType): Ts
   const enumVarnames = first.enumVarnames ? (second.enumVarnames ? [...first.enumVarnames, ...second.enumVarnames] : first.enumVarnames) : second.enumVarnames;
   const example = first.example ?? second.example;
   const title = first.title || second.title;
+  const extensions = mergeExtensions(first.extensions, second.extensions);
 
   return {
     dataType: 'refEnum',
@@ -218,6 +229,7 @@ export function mergeEnum(first: Tsoa.RefEnumType, second: Tsoa.RefEnumType): Ts
     deprecated,
     example,
     ...(title && { title }),
+    ...(extensions.length ? { extensions } : {}),
   };
 }
 
@@ -240,6 +252,7 @@ export function mergeObject(first: Tsoa.RefObjectType, second: Tsoa.RefObjectTyp
       : first.additionalProperties
     : second.additionalProperties;
   const title = first.title || second.title;
+  const extensions = mergeExtensions(first.extensions, second.extensions);
 
   return {
     dataType: 'refObject',
@@ -250,5 +263,6 @@ export function mergeObject(first: Tsoa.RefObjectType, second: Tsoa.RefObjectTyp
     deprecated,
     example,
     ...(title && { title }),
+    ...(extensions.length ? { extensions } : {}),
   };
 }

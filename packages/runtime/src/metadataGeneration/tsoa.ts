@@ -275,6 +275,7 @@ export namespace Tsoa {
     example?: unknown;
     deprecated: boolean;
     title?: string;
+    extensions?: Extension[];
   }
 
   export interface UnionType extends TypeBase {

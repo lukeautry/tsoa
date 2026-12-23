@@ -1,4 +1,4 @@
-export function Extension(_name: string, _value: ExtensionType | ExtensionType[]): PropertyDecorator {
+export function Extension(_name: string, _value: ExtensionType | ExtensionType[]): PropertyDecorator & ClassDecorator {
   return () => {
     return;
   };
