@@ -22,4 +22,8 @@ describe('getInitializerValue with new Date()', () => {
   it('treats a single number as a timestamp', () => {
     expect(evaluate('new Date(1000)')).to.equal('1970-01-01T00:00:01.000Z');
   });
+
+  it('treats a single negative number as a timestamp before the epoch', () => {
+    expect(evaluate('new Date(-1)')).to.equal('1969-12-31T23:59:59.999Z');
+  });
 });
