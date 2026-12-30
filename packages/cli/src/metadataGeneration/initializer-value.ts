@@ -69,7 +69,7 @@ export function getInitializerValue(initializer?: ts.Expression | ts.ImportSpeci
           const newArguments = newExpression.arguments.filter(args => args.kind !== undefined);
           const argsValue = newArguments.map(args => getInitializerValue(args, typeChecker));
           if (argsValue.length > 0) {
-            date = new Date(argsValue as any);
+            date = Reflect.construct(Date, argsValue) as Date;
           }
         }
         const dateString = date.toISOString();
