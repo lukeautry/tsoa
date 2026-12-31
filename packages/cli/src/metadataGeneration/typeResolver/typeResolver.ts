@@ -1,5 +1,6 @@
 import type { Tsoa } from '@tsoa/runtime';
 import * as ts from 'typescript';
+import { isRefType } from '../../utils/internalTypeGuards';
 import { GenerateMetadataError } from '../exceptions';
 import type { MetadataGenerator } from '../metadataGenerator';
 import { numberFormat } from './annotations';
@@ -218,7 +219,8 @@ export class TypeResolver {
       const rest = this.resolveCheckerUnion(remaining, childSite(site, undefined));
       resolved.push(...(rest.dataType === 'union' ? rest.types : [rest]));
     }
-    return resolved.length === 1 ? resolved[0] : { dataType: 'union', types: resolved };
+    const unique = dedupeRefTypes(resolved);
+    return unique.length === 1 ? unique[0] : { dataType: 'union', types: unique };
   }
 
   /**
@@ -358,6 +360,22 @@ function isBuiltInClass(generator: MetadataGenerator, type: ts.Type): boolean {
   const declarations = symbol?.getDeclarations();
   const isClassOrInterface = symbol !== undefined && (symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface)) !== 0;
   return isClassOrInterface && !!declarations?.length && declarations.every(declaration => generator.isDefaultLibrary(declaration.getSourceFile()));
+}
+
+/** Drops duplicate reference members (e.g. `Account | Promise<Account>`), keeping the first occurrence. */
+function dedupeRefTypes(types: Tsoa.Type[]): Tsoa.Type[] {
+  const seen = new Set<string>();
+  return types.filter(type => {
+    if (!isRefType(type)) {
+      return true;
+    }
+    const key = `${type.dataType}\0${type.refName}`;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
 }
 
 /** Literal values as one enum, or one enum per primitive kind when mixed (as for `keyof`). */
