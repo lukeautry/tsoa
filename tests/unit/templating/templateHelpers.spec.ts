@@ -682,3 +682,152 @@ it('should throw if properties on nOl are missing', () => {
 it('should throw an Error', () => {
   expect(new ValidateError({}, '')).to.be.an.instanceof(Error);
 });
+
+describe('large-array validation performance (issue #1975 regression)', () => {
+  const config = { noImplicitAdditionalProperties: 'ignore' as const, bodyCoercion: true };
+
+  it('should produce exact errors for invalid items in an array of models', () => {
+    const v = new ValidationService(
+      {
+        M: {
+          dataType: 'refObject',
+          properties: {
+            a: { dataType: 'string', required: true },
+          },
+        },
+      },
+      config,
+    );
+    const errors: FieldErrors = {};
+
+    const result = v.ValidateParam({ dataType: 'array', array: { ref: 'M' }, required: true }, [{ a: 123 }, { a: 'ok' }, { a: 456 }], 'body', errors, true, '');
+
+    expect(result).to.equal(undefined);
+    expect(errors).to.deep.eq({
+      'body.$0.a': { message: 'invalid string value', value: 123 },
+      'body.$2.a': { message: 'invalid string value', value: 456 },
+    });
+  });
+
+  it('should produce exact errors for invalid items in an array of nested object literals', () => {
+    const v = new ValidationService({}, config);
+    const errors: FieldErrors = {};
+
+    const result = v.ValidateParam(
+      { dataType: 'array', array: { dataType: 'nestedObjectLiteral', nestedProperties: { a: { dataType: 'string', required: true } } }, required: true },
+      [{ a: 123 }, { a: 'ok' }],
+      'body',
+      errors,
+      true,
+      '',
+    );
+
+    expect(result).to.equal(undefined);
+    expect(errors).to.deep.eq({
+      'body.$0.a': { message: 'invalid string value', value: 123 },
+    });
+  });
+
+  it('should produce exact errors for invalid items in nested arrays', () => {
+    const v = new ValidationService({}, config);
+    const errors: FieldErrors = {};
+
+    const result = v.ValidateParam({ dataType: 'array', array: { dataType: 'array', array: { dataType: 'integer' } }, required: true }, [['x'], [1], ['y']], 'body', errors, true, '');
+
+    expect(result).to.equal(undefined);
+    expect(errors).to.deep.eq({
+      'body.$0.$0': { message: 'invalid integer number', value: 'x' },
+      'body.$2.$0': { message: 'invalid integer number', value: 'y' },
+    });
+  });
+
+  it('should not fail a valid model when fieldErrors already contains unrelated errors', () => {
+    const v = new ValidationService(
+      {
+        M: {
+          dataType: 'refObject',
+          properties: {
+            a: { dataType: 'string', required: true },
+          },
+        },
+      },
+      config,
+    );
+    const errors: FieldErrors = { preexisting: { message: 'earlier error', value: 'kept' } };
+
+    const result = v.ValidateParam({ ref: 'M', required: true }, { a: 'ok' }, 'body', errors, true, '');
+
+    expect(result).to.deep.eq({ a: 'ok' });
+    expect(errors).to.deep.eq({ preexisting: { message: 'earlier error', value: 'kept' } });
+  });
+
+  it('should validate 5,000 invalid model items in well under 1 second with exact errors', function () {
+    this.timeout(30000);
+    const v = new ValidationService(
+      {
+        M: {
+          dataType: 'refObject',
+          properties: {
+            a: { dataType: 'string', required: true },
+          },
+        },
+      },
+      config,
+    );
+    const errors: FieldErrors = {};
+    const value = Array.from({ length: 5000 }, () => ({ a: 123 }));
+
+    const start = performance.now();
+    const result = v.ValidateParam({ dataType: 'array', array: { ref: 'M' }, required: true }, value, 'body', errors, true, '');
+    const elapsedMs = performance.now() - start;
+
+    expect(result).to.equal(undefined);
+    expect(Object.keys(errors)).to.have.lengthOf(5000);
+    expect(errors['body.$0.a']).to.deep.eq({ message: 'invalid string value', value: 123 });
+    expect(errors['body.$4999.a']).to.deep.eq({ message: 'invalid string value', value: 123 });
+    expect(elapsedMs, `validating 5,000 invalid model items took ${elapsedMs.toFixed(1)}ms`).to.be.lessThan(1000);
+  });
+
+  it('should validate 5,000 invalid nested-array and nested-object-literal items in well under 1 second', function () {
+    this.timeout(30000);
+    const v = new ValidationService({}, config);
+
+    const nestedArrayErrors: FieldErrors = {};
+    const nestedArrayValue = Array.from({ length: 5000 }, () => ['x']);
+    let start = performance.now();
+    const nestedArrayResult = v.ValidateParam(
+      { dataType: 'array', array: { dataType: 'array', array: { dataType: 'integer' } }, required: true },
+      nestedArrayValue,
+      'body',
+      nestedArrayErrors,
+      true,
+      '',
+    );
+    const nestedArrayElapsedMs = performance.now() - start;
+
+    expect(nestedArrayResult).to.equal(undefined);
+    expect(Object.keys(nestedArrayErrors)).to.have.lengthOf(5000);
+    expect(nestedArrayErrors['body.$0.$0']).to.deep.eq({ message: 'invalid integer number', value: 'x' });
+    expect(nestedArrayErrors['body.$4999.$0']).to.deep.eq({ message: 'invalid integer number', value: 'x' });
+    expect(nestedArrayElapsedMs, `validating 5,000 invalid nested-array items took ${nestedArrayElapsedMs.toFixed(1)}ms`).to.be.lessThan(1000);
+
+    const nestedLiteralErrors: FieldErrors = {};
+    const nestedLiteralValue = Array.from({ length: 5000 }, () => ({ a: 123 }));
+    start = performance.now();
+    const nestedLiteralResult = v.ValidateParam(
+      { dataType: 'array', array: { dataType: 'nestedObjectLiteral', nestedProperties: { a: { dataType: 'string', required: true } } }, required: true },
+      nestedLiteralValue,
+      'body',
+      nestedLiteralErrors,
+      true,
+      '',
+    );
+    const nestedLiteralElapsedMs = performance.now() - start;
+
+    expect(nestedLiteralResult).to.equal(undefined);
+    expect(Object.keys(nestedLiteralErrors)).to.have.lengthOf(5000);
+    expect(nestedLiteralErrors['body.$0.a']).to.deep.eq({ message: 'invalid string value', value: 123 });
+    expect(nestedLiteralErrors['body.$4999.a']).to.deep.eq({ message: 'invalid string value', value: 123 });
+    expect(nestedLiteralElapsedMs, `validating 5,000 invalid nested-object-literal items took ${nestedLiteralElapsedMs.toFixed(1)}ms`).to.be.lessThan(1000);
+  });
+});

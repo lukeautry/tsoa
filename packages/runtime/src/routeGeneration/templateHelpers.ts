@@ -26,6 +26,36 @@ export function ValidateParam(
   return new ValidationService(generatedModels, config).ValidateParam(property, value, name, fieldErrors, isBodyParam, parent);
 }
 
+/**
+ * Wraps `fieldErrors` so a composite validator (array / model / nested object
+ * literal) can tell in O(1) per error write whether validating its children
+ * added a new error key, instead of re-scanning every key accumulated so far
+ * with `Object.keys(fieldErrors).length` on each element (issue #1975: that
+ * made validating a large array of invalid models/nested items O(n^2)).
+ *
+ * Writes are forwarded straight to the real object, preserving the exact
+ * keys, values, insertion order and object identity seen by callers.
+ * Only brand-new keys count, matching the previous strict length-increase
+ * check (`Object.keys(fieldErrors).length > previousErrors`): overwriting a
+ * pre-existing key does not count as a new error. Nested wrappers compose -
+ * a write through an inner wrapper also passes through (and counts in) any
+ * outer wrapper around the same object.
+ */
+function trackAddedFieldErrors(fieldErrors: FieldErrors): { fieldErrors: FieldErrors; hasNewErrors: () => boolean } {
+  let newErrorCount = 0;
+  const trackedFieldErrors = new Proxy(fieldErrors, {
+    set(target, property, value) {
+      const isNewKey = !Object.prototype.hasOwnProperty.call(target, property);
+      const result = Reflect.set(target, property, value);
+      if (isNewKey && result) {
+        newErrorCount += 1;
+      }
+      return result;
+    },
+  });
+  return { fieldErrors: trackedFieldErrors, hasNewErrors: () => newErrorCount > 0 };
+}
+
 export class ValidationService {
   constructor(
     private readonly models: TsoaRoute.Models,
@@ -137,7 +167,7 @@ export class ValidationService {
       return;
     }
 
-    const previousErrors = Object.keys(fieldErrors).length;
+    const trackedErrors = trackAddedFieldErrors(fieldErrors);
 
     if (!nestedProperties) {
       throw new Error(
@@ -158,7 +188,7 @@ export class ValidationService {
           });
         }
         if (propHandling === 'throw-on-extras') {
-          fieldErrors[parent + name] = {
+          trackedErrors.fieldErrors[parent + name] = {
             message: `"${excessProps.join(',')}" is an excess property and therefore is not allowed`,
             value: excessProps.reduce((acc, propName) => ({ [propName]: value[propName], ...acc }), {}),
           };
@@ -167,7 +197,7 @@ export class ValidationService {
     }
 
     Object.keys(nestedProperties).forEach(key => {
-      const validatedProp = this.ValidateParam(nestedProperties[key], value[key], key, fieldErrors, isBodyParam, parent + name + '.');
+      const validatedProp = this.ValidateParam(nestedProperties[key], value[key], key, trackedErrors.fieldErrors, isBodyParam, parent + name + '.');
 
       // Add value from validator if it's not undefined or if value is required and unfedined is valid type
       if (validatedProp !== undefined || (nestedProperties[key].dataType === 'undefined' && nestedProperties[key].required)) {
@@ -178,7 +208,7 @@ export class ValidationService {
     if (typeof additionalProperties === 'object' && typeof value === 'object') {
       const keys = Object.keys(value).filter(key => typeof nestedProperties[key] === 'undefined');
       keys.forEach(key => {
-        const validatedProp = this.ValidateParam(additionalProperties, value[key], key, fieldErrors, isBodyParam, parent + name + '.');
+        const validatedProp = this.ValidateParam(additionalProperties, value[key], key, trackedErrors.fieldErrors, isBodyParam, parent + name + '.');
         // Add value from validator if it's not undefined or if value is required and unfedined is valid type
         if (validatedProp !== undefined || (additionalProperties.dataType === 'undefined' && additionalProperties.required)) {
           value[key] = validatedProp;
@@ -186,7 +216,7 @@ export class ValidationService {
       });
     }
 
-    if (Object.keys(fieldErrors).length > previousErrors) {
+    if (trackedErrors.hasNewErrors()) {
       return;
     }
 
@@ -483,16 +513,16 @@ export class ValidationService {
     }
 
     let arrayValue = [] as any[];
-    const previousErrors = Object.keys(fieldErrors).length;
+    const trackedErrors = trackAddedFieldErrors(fieldErrors);
     if (Array.isArray(value)) {
       arrayValue = value.map((elementValue, index) => {
-        return this.ValidateParam(schema, elementValue, `$${index}`, fieldErrors, isBodyParam, parent + name + '.');
+        return this.ValidateParam(schema, elementValue, `$${index}`, trackedErrors.fieldErrors, isBodyParam, parent + name + '.');
       });
     } else {
-      arrayValue = [this.ValidateParam(schema, value, '$0', fieldErrors, isBodyParam, parent + name + '.')];
+      arrayValue = [this.ValidateParam(schema, value, '$0', trackedErrors.fieldErrors, isBodyParam, parent + name + '.')];
     }
 
-    if (Object.keys(fieldErrors).length > previousErrors) {
+    if (trackedErrors.hasNewErrors()) {
       return;
     }
 
@@ -826,21 +856,21 @@ export class ValidationService {
 
   public validateModel(input: { name: string; value: any; modelDefinition: TsoaRoute.ModelSchema; fieldErrors: FieldErrors; isBodyParam: boolean; parent?: string }): any {
     const { name, value, modelDefinition, fieldErrors, isBodyParam, parent = '' } = input;
-    const previousErrors = Object.keys(fieldErrors).length;
+    const trackedErrors = trackAddedFieldErrors(fieldErrors);
 
     if (modelDefinition) {
       if (modelDefinition.dataType === 'refEnum') {
-        return this.validateEnum(name, value, fieldErrors, modelDefinition.enums, parent, isBodyParam);
+        return this.validateEnum(name, value, trackedErrors.fieldErrors, modelDefinition.enums, parent, isBodyParam);
       }
 
       if (modelDefinition.dataType === 'refAlias') {
-        return this.ValidateParam(modelDefinition.type, value, name, fieldErrors, isBodyParam, parent);
+        return this.ValidateParam(modelDefinition.type, value, name, trackedErrors.fieldErrors, isBodyParam, parent);
       }
 
       const fieldPath = parent + name;
 
       if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-        fieldErrors[fieldPath] = {
+        trackedErrors.fieldErrors[fieldPath] = {
           message: `invalid object`,
           value,
         };
@@ -852,7 +882,7 @@ export class ValidationService {
       const allPropertiesOnData = new Set(Object.keys(value));
 
       Object.entries(properties).forEach(([key, property]) => {
-        const validatedParam = this.ValidateParam(property, value[key], key, fieldErrors, isBodyParam, fieldPath + '.');
+        const validatedParam = this.ValidateParam(property, value[key], key, trackedErrors.fieldErrors, isBodyParam, fieldPath + '.');
 
         // Add value from validator if it's not undefined or if value is required and unfedined is valid type
         if (validatedParam !== undefined || (property.dataType === 'undefined' && property.required)) {
@@ -872,7 +902,7 @@ export class ValidationService {
         Object.keys(value).forEach((key: string) => {
           if (isAnExcessProperty(key)) {
             if (this.config.noImplicitAdditionalProperties === 'throw-on-extras') {
-              fieldErrors[`${fieldPath}.${key}`] = {
+              trackedErrors.fieldErrors[`${fieldPath}.${key}`] = {
                 message: `"${key}" is an excess property and therefore is not allowed`,
                 value: key,
               };
@@ -888,12 +918,12 @@ export class ValidationService {
       } else {
         Object.keys(value).forEach((key: string) => {
           if (isAnExcessProperty(key)) {
-            const validatedValue = this.ValidateParam(additionalProperties, value[key], key, fieldErrors, isBodyParam, fieldPath + '.');
+            const validatedValue = this.ValidateParam(additionalProperties, value[key], key, trackedErrors.fieldErrors, isBodyParam, fieldPath + '.');
             // Add value from validator if it's not undefined or if value is required and unfedined is valid type
             if (validatedValue !== undefined || (additionalProperties.dataType === 'undefined' && additionalProperties.required)) {
               value[key] = validatedValue;
             } else {
-              fieldErrors[`${fieldPath}.${key}`] = {
+              trackedErrors.fieldErrors[`${fieldPath}.${key}`] = {
                 message: `No matching model found in additionalProperties to validate ${key}`,
                 value: key,
               };
@@ -903,7 +933,7 @@ export class ValidationService {
       }
     }
 
-    if (Object.keys(fieldErrors).length > previousErrors) {
+    if (trackedErrors.hasNewErrors()) {
       return;
     }
 
