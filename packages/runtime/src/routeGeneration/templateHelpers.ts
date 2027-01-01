@@ -92,7 +92,7 @@ export class ValidationService {
       case 'any':
         return value;
       case 'nestedObjectLiteral':
-        return this.validateNestedObjectLiteral(name, value, fieldErrors, isBodyParam, property.nestedProperties, property.additionalProperties, parent);
+        return this.validateNestedObjectLiteral(name, value, fieldErrors, isBodyParam, property.nestedProperties, property.additionalProperties, parent, property.keyValidators);
       default:
         if (property.ref) {
           return this.validateRef(name, value, fieldErrors, isBodyParam, property.ref, parent);
@@ -128,6 +128,7 @@ export class ValidationService {
     nestedProperties: { [name: string]: TsoaRoute.PropertySchema } | undefined,
     additionalProperties: TsoaRoute.PropertySchema | boolean | undefined,
     parent: string,
+    keyValidators?: Tsoa.Validators,
   ) {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       fieldErrors[parent + name] = {
@@ -183,6 +184,7 @@ export class ValidationService {
         if (validatedProp !== undefined || (additionalProperties.dataType === 'undefined' && additionalProperties.required)) {
           value[key] = validatedProp;
         }
+        this.validateAdditionalPropertyKey(key, keyValidators, fieldErrors, parent + name + '.');
       });
     }
 
@@ -384,6 +386,28 @@ export class ValidationService {
       }
     }
     return datetimeValue;
+  }
+
+  private validateAdditionalPropertyKey(key: string, keyValidators: Tsoa.Validators | undefined, fieldErrors: FieldErrors, parent: string) {
+    if (!keyValidators || Object.keys(keyValidators).length === 0) {
+      return;
+    }
+    const keyErrors: FieldErrors = {};
+    this.validateString(key, key, keyErrors, keyValidators as StringValidator, parent);
+    const fieldPath = parent + key;
+    const keyError = keyErrors[fieldPath];
+    if (!keyError) {
+      return;
+    }
+    const existingError = fieldErrors[fieldPath];
+    if (existingError) {
+      fieldErrors[fieldPath] = {
+        message: `${existingError.message}; ${keyError.message}`,
+        value: existingError.value !== undefined ? existingError.value : keyError.value,
+      };
+      return;
+    }
+    fieldErrors[fieldPath] = keyError;
   }
 
   public validateString(name: string, value: any, fieldErrors: FieldErrors, validators?: StringValidator, parent = '') {
@@ -898,6 +922,7 @@ export class ValidationService {
                 value: key,
               };
             }
+            this.validateAdditionalPropertyKey(key, modelDefinition.keyValidators, fieldErrors, fieldPath + '.');
           }
         });
       }

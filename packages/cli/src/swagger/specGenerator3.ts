@@ -172,6 +172,10 @@ export class SpecGenerator3 extends SpecGenerator {
           //      ...we need to make a decision
           schema[referenceType.refName].additionalProperties = this.determineImplicitAdditionalPropertiesValue();
         }
+        const propertyNames = this.getPropertyNames(referenceType.keyValidators);
+        if (propertyNames) {
+          (schema[referenceType.refName] as Swagger.Schema31).propertyNames = propertyNames;
+        }
 
         if (referenceType.example !== undefined) {
           schema[referenceType.refName].example = referenceType.example;

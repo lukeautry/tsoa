@@ -49,6 +49,9 @@ export abstract class AbstractRouteGenerator<Config extends ExtendedRoutesConfig
           // Since Swagger allows "excess properties" (to use a TypeScript term) by default
           refObjModel.additionalProperties = true;
         }
+        if (referenceType.keyValidators && Object.keys(referenceType.keyValidators).length > 0) {
+          refObjModel.keyValidators = referenceType.keyValidators;
+        }
         model = refObjModel;
       } else if (referenceType.dataType === 'refAlias') {
         const refType: TsoaRoute.RefTypeAliasModelSchema = {
@@ -256,6 +259,9 @@ export abstract class AbstractRouteGenerator<Config extends ExtendedRoutesConfig
       }, {});
 
       schema.additionalProperties = objLiteral.additionalProperties && this.buildProperty(objLiteral.additionalProperties);
+      if (objLiteral.keyValidators && Object.keys(objLiteral.keyValidators).length > 0) {
+        schema.keyValidators = objLiteral.keyValidators;
+      }
     }
 
     return schema;

@@ -80,4 +80,21 @@ export class SpecGenerator31 extends SpecGenerator3 {
   private isTupleType(type: Tsoa.Type): type is Tsoa.TupleType {
     return type.dataType === 'tuple';
   }
+
+  protected override getPropertyNames(keyValidators?: Tsoa.Validators): Swagger.Schema31 | undefined {
+    const propertyNames: Swagger.Schema31 = { type: 'string' };
+    const pattern = keyValidators?.pattern?.value;
+    if (typeof pattern === 'string') {
+      propertyNames.pattern = pattern;
+    }
+    const minLength = keyValidators?.minLength?.value;
+    if (typeof minLength === 'number') {
+      propertyNames.minLength = minLength;
+    }
+    const maxLength = keyValidators?.maxLength?.value;
+    if (typeof maxLength === 'number') {
+      propertyNames.maxLength = maxLength;
+    }
+    return Object.keys(propertyNames).length > 1 ? propertyNames : undefined;
+  }
 }

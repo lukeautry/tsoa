@@ -25,6 +25,10 @@ export abstract class SpecGenerator {
     return this.getSwaggerType(type);
   }
 
+  protected getPropertyNames(_keyValidators?: Tsoa.Validators): Swagger.Schema31 | undefined {
+    return undefined;
+  }
+
   protected buildOperationIdTemplate(inlineTemplate: string) {
     handlebars.registerHelper('titleCase', (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : value));
     handlebars.registerHelper('replace', (subject: string, searchValue: string, withValue = '') => (subject ? subject.replace(searchValue, withValue) : subject));
@@ -128,16 +132,19 @@ export abstract class SpecGenerator {
     const additionalProperties = objectLiteral.additionalProperties && this.getSwaggerType(objectLiteral.additionalProperties);
 
     const required = objectLiteral.properties.filter(prop => this.isRequiredInSchema(prop)).map(prop => prop.name);
+    const propertyNames = this.getPropertyNames(objectLiteral.keyValidators);
 
     // An empty list required: [] is not valid.
     // If all properties are optional, do not specify the required keyword.
-    return {
+    const schema: Swagger.BaseSchema & { propertyNames?: Swagger.Schema31 } = {
       ...(title && { title }),
       properties,
       ...(additionalProperties && { additionalProperties }),
       ...(required && required.length && { required }),
+      ...(propertyNames && { propertyNames }),
       type: 'object',
     };
+    return schema;
   }
 
   protected getSwaggerTypeForReferenceType(_referenceType: Tsoa.ReferenceType): Swagger.BaseSchema {
