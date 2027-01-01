@@ -1,11 +1,12 @@
 import type { Tsoa } from '@tsoa/runtime';
 import * as ts from 'typescript';
 import { getJSDocTagNames, isExistJSDocTag } from '../../utils/jsDocUtils';
+import { getPropertyValidators } from '../../utils/validatorUtils';
 import { GenerateMetadataError } from '../exceptions';
 import { getInitializerValue } from '../initializer-value';
 import { readAnnotations, type Annotations } from './annotations';
 import type { TypeResolver } from './typeResolver';
-import { modelDeclarations } from './declarations';
+import { modelDeclarations, symbolAt } from './declarations';
 import { resolveNamedModel } from './models';
 import { isSymbolKeyed, syntheticOrigin, unionOf } from './internals';
 import { writtenType } from './written';
@@ -30,8 +31,10 @@ export function resolveAnonymousObject(resolver: TypeResolver, type: ts.Type, si
   if (node && ts.isTypeLiteralNode(node)) {
     const members = namedMembers(resolver, node.members.filter(ts.isPropertySignature), site);
     const index = node.members.find(ts.isIndexSignatureDeclaration);
+    const indexSignature = index ? indexSignatureType(resolver, index, type, site) : undefined;
     return {
-      additionalProperties: index ? indexSignatureType(resolver, index, type, site) : undefined,
+      additionalProperties: indexSignature?.additionalProperties,
+      ...(indexSignature?.keyValidators && { keyValidators: indexSignature.keyValidators }),
       dataType: 'nestedObjectLiteral',
       properties: writtenLiteralOrder(members.map(written => declaredProperty(resolver, type, written))),
     };
@@ -49,12 +52,19 @@ export function resolveAnonymousObject(resolver: TypeResolver, type: ts.Type, si
     dataType: 'nestedObjectLiteral',
     properties: mapped ? properties : printedLiteralOrder(properties),
   };
-  const indexTypes = checker
-    .getIndexInfosOfType(type)
-    .filter(info => !(info.type.flags & ts.TypeFlags.Never))
-    .map(info => resolver.resolve(info.type, childSite(site, undefined)));
+  const indexInfos = checker.getIndexInfosOfType(type);
+  const indexTypes = indexInfos.filter(info => !(info.type.flags & ts.TypeFlags.Never)).map(info => resolver.resolve(info.type, childSite(site, undefined)));
   if (indexTypes.length) {
     result.additionalProperties = indexTypes.length === 1 ? indexTypes[0] : { dataType: 'union', types: indexTypes };
+    const stringIndex = indexInfos.find(info => info.keyType.flags & ts.TypeFlags.String);
+    if (stringIndex) {
+      const keyNode =
+        node && ts.isMappedTypeNode(node) ? mappedKeyNode(site, node) : stringIndex.declaration?.parameters[0]?.type && followSite(withNode(site, stringIndex.declaration.parameters[0].type)).node;
+      const keyValidators = keyValidatorsForNode(resolver, keyNode);
+      if (keyValidators) {
+        result.keyValidators = keyValidators;
+      }
+    }
   }
   return result;
 }
@@ -254,12 +264,17 @@ export function toJSONReturn(resolver: TypeResolver, type: ts.Type, declaration:
   return resolver.resolve(checker.getReturnTypeOfSignature(signature), declarationSite(site, method.type, undefined, substitutions));
 }
 
-export function ownIndexSignature(resolver: TypeResolver, declaration: ts.InterfaceDeclaration, type: ts.Type, site: Site): Tsoa.Type | undefined {
+export function ownIndexSignature(resolver: TypeResolver, declaration: ts.InterfaceDeclaration, type: ts.Type, site: Site): IndexSignature | undefined {
   const index = declaration.members.find(ts.isIndexSignatureDeclaration);
   return index ? indexSignatureType(resolver, index, type, site) : undefined;
 }
 
-function indexSignatureType(resolver: TypeResolver, index: ts.IndexSignatureDeclaration, type: ts.Type, site: Site): Tsoa.Type {
+interface IndexSignature {
+  additionalProperties: Tsoa.Type;
+  keyValidators?: Tsoa.Validators;
+}
+
+function indexSignatureType(resolver: TypeResolver, index: ts.IndexSignatureDeclaration, type: ts.Type, site: Site): IndexSignature {
   const checker = resolver.generator.typeChecker;
   const keyNode = index.parameters[0].type;
   const keyType = keyNode ? checker.getTypeFromTypeNode(keyNode) : undefined;
@@ -268,7 +283,58 @@ function indexSignatureType(resolver: TypeResolver, index: ts.IndexSignatureDecl
   }
   const info = checker.getIndexInfosOfType(type).find(candidate => candidate.keyType.flags & ts.TypeFlags.String);
   const valueType = info ? info.type : checker.getTypeFromTypeNode(index.type);
-  return resolver.resolve(valueType, childSite(site, index.type));
+  const keyValidators = keyNode ? keyValidatorsForNode(resolver, followSite(withNode(site, keyNode)).node) : undefined;
+  return {
+    additionalProperties: resolver.resolve(valueType, childSite(site, index.type)),
+    ...(keyValidators && { keyValidators }),
+  };
+}
+
+const stringKeyValidatorKeys: ReadonlySet<string> = new Set(['isString', 'minLength', 'maxLength', 'pattern', 'title']);
+
+function mappedKeyNode(site: Site, node: ts.MappedTypeNode): ts.TypeNode | undefined {
+  const constraint = node.typeParameter.constraint;
+  return constraint ? followSite(withNode(site, constraint)).node : undefined;
+}
+
+function keyValidatorsForNode(resolver: TypeResolver, keyNode: ts.TypeNode | undefined, seen = new Set<ts.Node>()): Tsoa.Validators | undefined {
+  if (!keyNode) {
+    return undefined;
+  }
+  let node = keyNode;
+  while (ts.isParenthesizedTypeNode(node)) {
+    node = node.type;
+  }
+  if (!ts.isTypeReferenceNode(node)) {
+    return undefined;
+  }
+  const symbol = symbolAt(resolver.generator.typeChecker, node.typeName);
+  const declaration = symbol?.getDeclarations()?.find(declaration => ts.isTypeAliasDeclaration(declaration) || ts.isInterfaceDeclaration(declaration) || ts.isClassDeclaration(declaration));
+  if (!declaration || seen.has(declaration)) {
+    return undefined;
+  }
+  seen.add(declaration);
+  const validators = filterStringKeyValidators(getPropertyValidators(declaration));
+  if (validators) {
+    return validators;
+  }
+  if (ts.isTypeAliasDeclaration(declaration)) {
+    return keyValidatorsForNode(resolver, declaration.type, seen);
+  }
+  return undefined;
+}
+
+function filterStringKeyValidators(validators: Tsoa.Validators | undefined): Tsoa.Validators | undefined {
+  if (!validators) {
+    return undefined;
+  }
+  const filtered: Tsoa.Validators = {};
+  for (const key of Object.keys(validators) as Tsoa.ValidatorKey[]) {
+    if (stringKeyValidatorKeys.has(key) && validators[key]) {
+      filtered[key] = validators[key];
+    }
+  }
+  return Object.keys(filtered).length ? filtered : undefined;
 }
 
 /**

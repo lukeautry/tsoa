@@ -248,6 +248,7 @@ export namespace Tsoa {
     dataType: 'nestedObjectLiteral';
     properties: Property[];
     additionalProperties?: Type;
+    keyValidators?: Validators;
   }
 
   export interface RefEnumType extends ReferenceTypeBase {
@@ -260,6 +261,7 @@ export namespace Tsoa {
     dataType: 'refObject';
     properties: Property[];
     additionalProperties?: Type;
+    keyValidators?: Validators;
   }
 
   export interface RefAliasType extends Omit<Property, 'name' | 'required'>, ReferenceTypeBase {

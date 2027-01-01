@@ -30,6 +30,7 @@ export namespace TsoaRoute {
     dataType: 'refObject';
     properties: { [name: string]: PropertySchema };
     additionalProperties?: boolean | PropertySchema;
+    keyValidators?: ValidatorSchema;
   }
 
   export interface RefTypeAliasModelSchema {
@@ -54,6 +55,7 @@ export namespace TsoaRoute {
     validators?: ValidatorSchema;
     default?: unknown;
     additionalProperties?: boolean | PropertySchema;
+    keyValidators?: ValidatorSchema;
     nestedProperties?: { [name: string]: PropertySchema };
   }
 

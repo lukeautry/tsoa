@@ -83,8 +83,10 @@ function objectModel(resolver: TypeResolver, declaration: Owner, type: ts.Type, 
 
   resolver.assertSupportedObject(type, outerSite);
   const properties = modelProperties(resolver, declaration, type, site);
+  const indexSignature = ts.isInterfaceDeclaration(declaration) ? ownIndexSignature(resolver, declaration, type, site) : undefined;
   return {
-    additionalProperties: ts.isInterfaceDeclaration(declaration) ? ownIndexSignature(resolver, declaration, type, site) : undefined,
+    additionalProperties: indexSignature?.additionalProperties,
+    ...(indexSignature?.keyValidators && { keyValidators: indexSignature.keyValidators }),
     dataType: 'refObject',
     ...header,
     properties,
@@ -239,6 +241,7 @@ export function mergeObject(first: Tsoa.RefObjectType, second: Tsoa.RefObjectTyp
       ? { dataType: 'union' as const, types: [first.additionalProperties, second.additionalProperties] }
       : first.additionalProperties
     : second.additionalProperties;
+  const keyValidators = first.keyValidators ?? second.keyValidators;
   const title = first.title || second.title;
 
   return {
@@ -246,6 +249,7 @@ export function mergeObject(first: Tsoa.RefObjectType, second: Tsoa.RefObjectTyp
     description,
     properties,
     additionalProperties,
+    ...(keyValidators && { keyValidators }),
     refName: first.refName,
     deprecated,
     example,
