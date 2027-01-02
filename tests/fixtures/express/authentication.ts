@@ -33,6 +33,15 @@ export function expressAuthentication(req: express.Request, name: string, scopes
     } else {
       return Promise.reject({ message: 'api_key' });
     }
+  } else if (name === 'user_merge') {
+    if (req.query && req.query.user_merge === 'abc123456') {
+      return Promise.resolve({
+        organization: 'Stark Industries',
+        name: 'Overridden',
+      });
+    } else {
+      return Promise.reject(new MissingCredentialsError('user_merge'));
+    }
   } else {
     if (req.query && req.query.tsoa && req.query.tsoa === 'abc123456') {
       return Promise.resolve({});

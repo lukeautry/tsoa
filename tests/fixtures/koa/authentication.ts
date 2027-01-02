@@ -38,6 +38,15 @@ export function koaAuthentication(request: Request, name: string, scopes: string
     }
   } else if (name === 'slow_auth') {
     return new Promise((_, reject) => setTimeout(() => reject({ message: 'slow_auth' }), 10000));
+  } else if (name === 'user_merge') {
+    if (request.query && request.query.user_merge === 'abc123456') {
+      return Promise.resolve({
+        organization: 'Stark Industries',
+        name: 'Overridden',
+      });
+    } else {
+      return Promise.reject(new MissingCredentialsError('user_merge'));
+    }
   } else {
     if (request.query && request.query.tsoa && request.query.tsoa === 'abc123456') {
       return Promise.resolve({});

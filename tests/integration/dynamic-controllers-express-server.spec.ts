@@ -1123,6 +1123,25 @@ describe('Express Server', () => {
         const path = '/SecurityTest/OauthAndApiKey?access_token=invalid&tsoa=abc123456';
         return verifyGetRequest(app, basePath + path, emptyHandler, 401);
       });
+
+      it('merges the user objects of every scheme in an AND group', () => {
+        const path = '/SecurityTest/ApiKeyAndUserMerge?access_token=abc123456&user_merge=abc123456';
+        return verifyGetRequest(
+          app,
+          basePath + path,
+          (_err, res) => {
+            expect(res.body.id).to.equal(1);
+            expect(res.body.name).to.equal('Ironman');
+            expect(res.body.organization).to.equal('Stark Industries');
+          },
+          200,
+        );
+      });
+
+      it('returns 401 if one member of the merge group is incorrect', () => {
+        const path = '/SecurityTest/ApiKeyAndUserMerge?access_token=abc123456&user_merge=invalid';
+        return verifyGetRequest(app, basePath + path, emptyHandler, 401);
+      });
     });
   });
 

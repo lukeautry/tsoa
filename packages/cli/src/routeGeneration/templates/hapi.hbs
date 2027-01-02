@@ -184,7 +184,9 @@ export function RegisterRoutes(server: any) {
 
                     attempts.push(...secMethodAndPromises);
                     secMethodOrPromises.push(Promise.all(secMethodAndPromises)
-                        .then(users => { return users[0]; }));
+                        .then(users =>
+                            users.reduceRight((prev: any, current: any) => ({ ...prev, ...(current && typeof current === 'object' ? current : {}) }), {})
+                        ));
                 } else {
                     for (const name in secMethod) {
                         const attempt = hapiAuthentication(request, name, secMethod[name]).catch(pushAndRethrow);

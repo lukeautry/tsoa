@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import 'mocha';
 import { App } from 'supertest/types';
-import { Model } from '../../fixtures/testModel';
+import { Model, UserResponseModel } from '../../fixtures/testModel';
 import { verifyGetRequest } from '../utils';
 
 export function registerSecurityTests(app: App, basePath: string) {
@@ -312,7 +312,7 @@ export function registerSecurityTests(app: App, basePath: string) {
   });
 
   describe('API key and tsoa auth', () => {
-    it('returns 200 if API and tsoa auth pass validation, resolved with user from first key in object', () => {
+    it('returns 200 if API and tsoa auth pass validation, merging the users of both schemes', () => {
       const path = '/SecurityTest/OauthAndApiKey?access_token=abc123456&tsoa=abc123456';
       return verifyGetRequest(
         app,
@@ -344,6 +344,26 @@ export function registerSecurityTests(app: App, basePath: string) {
         },
         500,
       );
+    });
+
+    it('merges the user objects of every scheme in an AND group', () => {
+      const path = '/SecurityTest/ApiKeyAndUserMerge?access_token=abc123456&user_merge=abc123456';
+      return verifyGetRequest(
+        app,
+        basePath + path,
+        (_err, res) => {
+          const model = res.body as UserResponseModel & { organization?: string };
+          expect(model.id).to.equal(1);
+          expect(model.name).to.equal('Ironman');
+          expect(model.organization).to.equal('Stark Industries');
+        },
+        200,
+      );
+    });
+
+    it('returns 401 if one member of the merge group is incorrect', () => {
+      const path = '/SecurityTest/ApiKeyAndUserMerge?access_token=abc123456&user_merge=invalid';
+      return verifyGetRequest(app, basePath + path, emptyHandler, 401);
     });
   });
 }

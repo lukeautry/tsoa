@@ -63,6 +63,16 @@ export class SecurityTestController {
     return Promise.resolve(request.user);
   }
 
+  @Response<ErrorResponseModel>('404', 'Not Found')
+  @Security({
+    api_key: [],
+    user_merge: [],
+  })
+  @Get('ApiKeyAndUserMerge')
+  public async GetWithMergedAndSecurity(@Request() request: RequestWithUser): Promise<UserResponseModel> {
+    return Promise.resolve(request.user);
+  }
+
   @Response<ErrorResponseModel>('default', 'Unexpected error')
   @Security('api_key')
   @Get('ServerError')
