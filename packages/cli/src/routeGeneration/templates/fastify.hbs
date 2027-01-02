@@ -149,7 +149,9 @@ export async function RegisterRoutes(app: FastifyInstance, opts: { {{#if useMult
                 if (group.length === 1) {
                     secMethodOrPromises.push(group[0]);
                 } else if (group.length > 1) {
-                    secMethodOrPromises.push(Promise.all(group).then(users => users[0]));
+                    secMethodOrPromises.push(
+                        Promise.all(group).then(users => users.reduceRight((prev: any, current: any) => ({ ...prev, ...(current && typeof current === 'object' ? current : {}) }), {}))
+                    );
                 }
             }
 

@@ -1484,7 +1484,7 @@ describe('Hapi Server', () => {
     });
 
     describe('API key and tsoa auth', () => {
-      it('returns 200 if API and tsoa auth are correct, resolved with user from first key in object', () => {
+      it('returns 200 if API and tsoa auth are correct, merging the users of both schemes', () => {
         const path = '/SecurityTest/OauthAndApiKey?access_token=abc123456&tsoa=abc123456';
         return verifyGetRequest(
           app,
@@ -1504,6 +1504,25 @@ describe('Hapi Server', () => {
 
       it('returns 401 if tsoa auth is incorrect', () => {
         const path = '/SecurityTest/OauthAndApiKey?access_token=invalid&tsoa=abc123456';
+        return verifyGetRequest(app, basePath + path, emptyHandler, 401);
+      });
+
+      it('merges the user objects of every scheme in an AND group', () => {
+        const path = '/SecurityTest/ApiKeyAndUserMerge?access_token=abc123456&user_merge=abc123456';
+        return verifyGetRequest(
+          app,
+          basePath + path,
+          (_err, res) => {
+            expect(res.body.id).to.equal(1);
+            expect(res.body.name).to.equal('Ironman');
+            expect(res.body.organization).to.equal('Stark Industries');
+          },
+          200,
+        );
+      });
+
+      it('returns 401 if one member of the merge group is incorrect', () => {
+        const path = '/SecurityTest/ApiKeyAndUserMerge?access_token=abc123456&user_merge=invalid';
         return verifyGetRequest(app, basePath + path, emptyHandler, 401);
       });
 
